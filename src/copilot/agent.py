@@ -49,15 +49,40 @@ If the passages do not contain enough information to answer, reply with exactly 
 {INSUFFICIENT_MARKER} followed by one sentence on what is missing. Never guess or use outside knowledge."""
 
 
+# A citation group: source IDs in square brackets or parentheses, separated by commas,
+# semicolons, spaces or "and", or written as a range: [S1, S2], [S1; S2], [S1 S2], (S1), [S1-S3].
+CITATION_GROUP = re.compile(r"[\[(]\s*S\d+(?:\s*(?:[,;]|and|[-–])?\s*S\d+)*\s*[\])]")
+MAX_CITATION_RANGE = 20  # longest range [S1-S20] expanded; longer ones keep only their endpoints
+
+
+def source_ids(group: str) -> list[str]:
+    """Source IDs in one citation group, in order, with ranges such as S1-S3 expanded."""
+    ids: list[str] = []
+    for start, end in re.findall(r"S(\d+)(?:\s*[-–]\s*S(\d+))?", group):
+        first, last = int(start), int(end or start)
+        if first <= last <= first + MAX_CITATION_RANGE:
+            ids += [f"S{n}" for n in range(first, last + 1)]
+        else:
+            ids += [f"S{first}", f"S{last}"]
+    return list(dict.fromkeys(ids))
+
+
+def cited_source_ids(text: str) -> list[str]:
+    """Every source ID the text cites, in order of first use."""
+    return list(dict.fromkeys(sid for group in CITATION_GROUP.findall(text) for sid in source_ids(group)))
+
+
 def renumber_citations(text: str, sources: dict[str, Hit]) -> tuple[str, list[str]]:
     """Replace [S7]-style source IDs with [1], [2]... in order of first use and
     return the matching list of 'file, p. N' citations. Chunks from the same page
-    share a number; IDs that were never retrieved are dropped."""
+    share a number; IDs that were never retrieved are dropped. Groups written as
+    [S1; S2], (S1) or [S1-S3] are read too, so a correctly sourced answer is not
+    declined for its citation style."""
     citations: list[str] = []
 
     def numbers_for(match: re.Match[str]) -> str:
         out = []
-        for sid in re.findall(r"S\d+", match.group(0)):
+        for sid in source_ids(match.group(0)):
             hit = sources.get(sid)
             if hit is None:
                 continue
@@ -66,7 +91,7 @@ def renumber_citations(text: str, sources: dict[str, Hit]) -> tuple[str, list[st
             out.append(f"[{citations.index(hit.chunk.citation) + 1}]")
         return "".join(dict.fromkeys(out))
 
-    renumbered = re.sub(r"\[S\d+(?:\s*,\s*S\d+)*\]", numbers_for, text)
+    renumbered = CITATION_GROUP.sub(numbers_for, text)
     return re.sub(r"(\[\d+\])(\1)+", r"\1", renumbered), citations
 
 
@@ -222,7 +247,7 @@ class ResearchAgent:
         answer, cited = renumber_citations(final_text, sources)
         if not cited:
             return self._decline("the draft answer cited no retrieved source", tool_calls, sources)
-        cited_scores = [sources[sid].score for sid in set(re.findall(r"\bS\d+\b", final_text)) if sid in sources]
+        cited_scores = [sources[sid].score for sid in cited_source_ids(final_text) if sid in sources]
         if self.relevance_threshold is not None and max(cited_scores) < self.relevance_threshold:
             return self._decline("the answer cited only weakly related passages", tool_calls, sources)
         return AgentResult(answer, cited, tool_calls, False, None, [h.chunk.text for h in sources.values()])

@@ -7,6 +7,18 @@ such as `v1.4` and are kept as published.
 
 ## [Unreleased]
 
+### Fixed
+
+- The agent no longer declines a correctly sourced answer because of how it wrote its
+  citations. Groups such as `[S1; S2]`, `[S1 S2]`, `[S1 and S2]`, `(S1)` and ranges such as
+  `[S1-S3]` are now read; before, only `[S1, S2]` and `[S1][S2]` were, and any other style
+  counted as citing nothing.
+- `/query` requests that fail before reaching the agent (401, 422, or 503 when no OpenAI key is
+  set) no longer use up `COPILOT_QUERY_DAILY_LIMIT`. Before, three 503s with a limit of 3
+  blocked every question for the rest of the UTC day.
+- The rate limiter drops clients that made no request in the last minute. It kept an entry for
+  every client it had ever seen, so a public server's memory grew with each new IP address.
+
 ## [1.7.0] - 2026-10-27
 
 ### Added

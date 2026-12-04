@@ -80,17 +80,25 @@ class Passage(BaseModel):
 class RateLimiter:
     """Allows `per_minute` requests per client in any rolling 60-second window.
 
-    State is kept in memory, so the limit applies per server process."""
+    State is kept in memory, so the limit applies per server process. Clients with no
+    request in the last minute are dropped about once a minute, so memory stays bounded
+    by the clients active in that minute rather than every client ever seen."""
 
     def __init__(self, per_minute: int) -> None:
         self.per_minute = per_minute
         self._requests: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
+        self._last_sweep = time.monotonic()
 
     def seconds_until_allowed(self, client_id: str) -> float:
         """Record a request and return 0 if it is allowed, else how long to wait."""
         now = time.monotonic()
         with self._lock:
+            if now - self._last_sweep >= 60:
+                self._requests = defaultdict(
+                    deque, {cid: w for cid, w in self._requests.items() if w and now - w[-1] < 60}
+                )
+                self._last_sweep = now
             window = self._requests[client_id]
             while window and now - window[0] >= 60:
                 window.popleft()
@@ -103,6 +111,7 @@ class RateLimiter:
         """Forget all recorded requests."""
         with self._lock:
             self._requests.clear()
+            self._last_sweep = time.monotonic()
 
 
 class DailyLimit:
@@ -163,7 +172,11 @@ def rate_limit(limiter: RateLimiter) -> Callable[[str], None]:
 
 
 def within_daily_limit() -> None:
-    """Dependency that rejects /query with 429 once today's question limit is used up."""
+    """Reject /query with 429 once today's question limit is used up.
+
+    Called from the endpoint body, after authentication, input validation and the
+    OpenAI key check, so requests that fail those (401, 422, 503) never use up the day's
+    questions. Only requests that reach the agent count."""
     wait = query_daily_limit.seconds_until_allowed()
     if wait > 0:
         raise HTTPException(
@@ -243,10 +256,11 @@ def health() -> dict[str, str | bool | int]:
 @app.post(
     "/query",
     response_model=QueryResponse,
-    dependencies=[Depends(rate_limit(query_limiter)), Depends(within_daily_limit)],
+    dependencies=[Depends(rate_limit(query_limiter))],
 )
 def query(request: QueryRequest, agent: ResearchAgent = Depends(get_agent)) -> QueryResponse:
     """Answer a question with the agent, including citations and fallback status."""
+    within_daily_limit()
     result = agent.run(request.question)
     return QueryResponse(
         answer=result.answer,
