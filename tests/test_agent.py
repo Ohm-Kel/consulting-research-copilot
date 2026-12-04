@@ -132,6 +132,41 @@ def test_renumber_citations_merges_same_page_and_drops_unknown_ids() -> None:
     assert cited == ["Nike_FY2025_10K.pdf, p. 38", "Lululemon_FY2024_10K.pdf, p. 31"]
 
 
+@pytest.mark.parametrize(
+    ("draft", "expected"),
+    [
+        ("Fell [S1; S2].", "Fell [1][2]."),
+        ("Fell [S1 S2].", "Fell [1][2]."),
+        ("Fell [S1 and S2].", "Fell [1][2]."),
+        ("Fell (S1).", "Fell [1]."),
+        ("Fell [S1-S3].", "Fell [1][2][3]."),
+        ("Fell [S1–S2].", "Fell [1][2]."),
+    ],
+)
+def test_renumber_citations_reads_other_citation_styles(draft: str, expected: str) -> None:
+    pages = [SAMPLE_CHUNKS[0].__class__(f"nike-p{p}-0", NIKE.source, NIKE.company, p, "x") for p in (35, 38, 40)]
+    sources = {f"S{i}": Hit(chunk, 5) for i, chunk in enumerate(pages, start=1)}
+    text, cited = renumber_citations(draft, sources)
+    assert text == expected
+    assert cited == [c.citation for c in pages[: expected.count("[")]]
+
+
+def test_renumber_citations_leaves_unrelated_brackets_alone() -> None:
+    text, cited = renumber_citations("Sales (SKU count) rose [see note]. Fell [S1].", {"S1": Hit(NIKE, 5)})
+    assert text == "Sales (SKU count) rose [see note]. Fell [1]."
+    assert cited == [NIKE.citation]
+
+
+def test_answer_with_semicolon_citations_is_not_declined() -> None:
+    agent, _, _ = make_agent(
+        [tool_use("retrieve_documents", {"query": "Nike margin"}), text_response("Gross margin was 42.7% [S1; S1].")],
+        [Hit(NIKE, 8.0)],
+    )
+    result = agent.run("Nike margin?")
+    assert not result.fallback_triggered
+    assert result.answer == "Gross margin was 42.7% [1]."
+
+
 def test_relevance_floor_only_applies_to_reranker_scores() -> None:
     # A plain retriever returns cosine-like scores (0-1); the 2.0 floor must not decline everything.
     fake = FakeLLM([tool_use("retrieve_documents", {"query": "Nike margin"}), text_response("Fell to 42.7% [S1].")])
