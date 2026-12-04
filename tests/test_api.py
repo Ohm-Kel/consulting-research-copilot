@@ -176,6 +176,29 @@ def test_failed_queries_do_not_use_the_daily_limit(client: TestClient, monkeypat
     assert client.post("/query", json={"question": "Nike revenue?"}).status_code == 429
 
 
+def test_rate_limiter_forgets_idle_clients(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(api.time, "monotonic", lambda: clock[0])
+    limiter = api.RateLimiter(per_minute=5)
+    for i in range(1000):
+        limiter.seconds_until_allowed(f"ip:client-{i}")
+    clock[0] += 61  # a minute later all of them are idle
+    limiter.seconds_until_allowed("ip:new")
+    assert list(limiter._requests) == ["ip:new"]
+
+
+def test_rate_limiter_keeps_limiting_active_clients_across_a_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(api.time, "monotonic", lambda: clock[0])
+    limiter = api.RateLimiter(per_minute=2)
+    limiter.seconds_until_allowed("c")
+    clock[0] += 30
+    limiter.seconds_until_allowed("c")
+    clock[0] += 35  # the sweep runs; "c" made a request 35 s ago, so it is kept
+    assert limiter.seconds_until_allowed("c") == 0  # the first request has left the window
+    assert limiter.seconds_until_allowed("c") == pytest.approx(25)
+
+
 def test_daily_limit_resets_at_midnight_utc() -> None:
     limit = api.DailyLimit(per_day=1)
     evening = datetime(2026, 10, 13, 23, 0, tzinfo=UTC)
