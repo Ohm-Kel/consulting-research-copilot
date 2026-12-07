@@ -101,3 +101,67 @@ def test_company_scoped_retriever_passes_detected_companies() -> None:
     scoped.search("Adidas revenue")
     assert seen == [{"Deckers Brands"}, None]
     assert scoped.cross_encoder_scores is True
+
+
+def _company_hit(company: str, rank: int, score: float) -> Hit:
+    from copilot.ingest import Chunk
+
+    return Hit(Chunk(f"{company}-{rank}", f"{company}.pdf", company, rank, "text"), score)
+
+
+class CompanyRecorder:
+    """A retriever that records each call and returns k hits from the requested company."""
+
+    cross_encoder_scores = True
+
+    def __init__(self, scores: dict[str, float]) -> None:
+        self.scores = scores  # each company's best score; later ranks score one less each
+        self.calls: list[set[str] | None] = []
+
+    def search(self, query: str, k: int = 5, companies: set[str] | None = None) -> list[Hit]:
+        self.calls.append(companies)
+        names = sorted(companies) if companies else ["Nike"]
+        return [_company_hit(c, r, self.scores.get(c, 5.0) - r) for c in names for r in range(k)][:k]
+
+
+def test_per_company_retriever_keeps_both_companies_in_the_top_k() -> None:
+    from copilot.retrieval import PerCompanyRetriever
+
+    inner = CompanyRecorder({"Nike": 9.0, "Lululemon": 3.0})  # Nike's passages all outscore Lululemon's
+    hits = PerCompanyRetriever(inner).search("Nike or Lululemon: who had more employees?", k=4)
+    assert inner.calls == [{"Lululemon"}, {"Nike"}]  # one search per named company
+    assert [(h.chunk.company, h.chunk.page) for h in hits] == [
+        ("Nike", 0),
+        ("Lululemon", 0),
+        ("Nike", 1),
+        ("Lululemon", 1),
+    ]
+
+
+def test_per_company_retriever_searches_once_for_one_company_or_none() -> None:
+    from copilot.retrieval import PerCompanyRetriever
+
+    inner = CompanyRecorder({})
+    split = PerCompanyRetriever(inner)
+    split.search("UGG and HOKA sales growth", k=3)  # two Deckers brands: one company
+    split.search("Adidas revenue", k=3)
+    assert inner.calls == [None, None]  # passed through unchanged, with no company filter
+    assert split.cross_encoder_scores is True
+
+
+def test_per_company_retriever_honours_explicit_companies() -> None:
+    from copilot.retrieval import PerCompanyRetriever
+
+    inner = CompanyRecorder({})
+    PerCompanyRetriever(inner).search("gross margin", k=2, companies={"Deckers Brands", "Nike"})
+    assert inner.calls == [{"Deckers Brands"}, {"Nike"}]
+
+
+def test_interleave_by_company_handles_uneven_lists() -> None:
+    from copilot.retrieval import interleave_by_company
+
+    a = [_company_hit("A", r, 5.0 - r) for r in range(3)]
+    b = [_company_hit("B", 0, 7.0)]
+    merged = interleave_by_company([a, b], k=10)
+    assert [(h.chunk.company, h.chunk.page) for h in merged] == [("B", 0), ("A", 0), ("A", 1), ("A", 2)]
+    assert interleave_by_company([], k=5) == []

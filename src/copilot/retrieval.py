@@ -4,6 +4,8 @@ Stage 1: VectorRetriever (dense embeddings in Chroma).
 Stage 2: BM25Retriever (keywords), HybridRetriever (reciprocal rank fusion of
 both), and RerankedRetriever (a cross-encoder re-scores the fused candidates).
 CompanyScopedRetriever restricts any of them to the companies a query names.
+PerCompanyRetriever searches each company a comparison question names on its own and
+interleaves the results, so every report the question needs reaches the top k.
 
 Every retriever's search() accepts `companies`: when given, only chunks from
 those companies are considered.
@@ -239,6 +241,37 @@ class CompanyScopedRetriever:
         return self.inner.search(query, k, companies or detect_companies(query) or None)
 
 
+def interleave_by_company(rankings: list[list[Hit]], k: int) -> list[Hit]:
+    """Merge per-company rankings round-robin: every company's best hit, then every
+    company's second best, and so on, the stronger hit first within each round. A
+    comparison then sees each company's best evidence however their scores compare."""
+    merged: list[Hit] = []
+    for depth in range(max((len(r) for r in rankings), default=0)):
+        merged += sorted((r[depth] for r in rankings if depth < len(r)), key=lambda h: h.score, reverse=True)
+    return merged[:k]
+
+
+class PerCompanyRetriever:
+    """For a query naming two or more covered companies, runs the inner retriever once per
+    company and interleaves the results (see interleave_by_company). One search on the
+    whole question lets the company with the stronger-matching passages fill the top k
+    and crowd out the other; this keeps every named company in it.
+
+    Queries naming one company or none are passed to the inner retriever unchanged, so
+    single-report questions get exactly the results they got before."""
+
+    def __init__(self, inner: Retriever) -> None:
+        self.inner = inner
+        self.cross_encoder_scores = getattr(inner, "cross_encoder_scores", False)
+
+    def search(self, query: str, k: int = config.TOP_K, companies: set[str] | None = None) -> list[Hit]:
+        """Search each named company separately when there are several, else search once."""
+        named = companies or detect_companies(query)
+        if len(named) < 2:
+            return self.inner.search(query, k, companies)
+        return interleave_by_company([self.inner.search(query, k, {company}) for company in sorted(named)], k)
+
+
 RETRIEVER_MODES = config.RETRIEVER_MODES
 
 
@@ -256,6 +289,8 @@ def build_retriever(mode: str = config.RETRIEVER_MODE, chroma_dir: Path = config
         return RerankedRetriever(HybridRetriever(chroma_dir))
     if mode == "hybrid_rerank_company":
         return CompanyScopedRetriever(RerankedRetriever(HybridRetriever(chroma_dir)))
+    if mode == "hybrid_rerank_split":  # comparison questions: one reranked search per named company
+        return PerCompanyRetriever(RerankedRetriever(HybridRetriever(chroma_dir)))
     if mode == "hybrid_rerank_expanded":  # BM25 also searches for synonyms of the question's words
         return RerankedRetriever(HybridRetriever(chroma_dir, expand=True))
     raise ValueError(f"unknown retriever mode {mode!r}; choose from {RETRIEVER_MODES}")
