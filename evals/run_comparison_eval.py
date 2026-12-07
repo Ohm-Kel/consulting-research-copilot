@@ -9,6 +9,7 @@ once, for example once per company, so it can succeed where a single search fall
     python evals/run_comparison_eval.py           # retrieval only, writes evals/results/comparison.json
     python evals/run_comparison_eval.py --agent   # also the agent (gpt-5.6-luna), comparison_agent_dev.json
     python evals/run_comparison_eval.py --rescore # re-score the saved agent answers after a key correction (free)
+    python evals/run_comparison_eval.py --set compare_heldout   # the held-out comparison set (same options)
 """
 
 import argparse
@@ -22,6 +23,7 @@ from run_agent_eval import run_with_retry, usage_summary  # evals/ is on the pat
 from copilot import config
 from copilot.agent import ResearchAgent, Usage
 from copilot.evaluation import (
+    COMPARISON_SETS,
     ComparisonQuestion,
     bootstrap_ci,
     covers_all_parts,
@@ -122,10 +124,13 @@ def main() -> None:
     parser.add_argument("--agent", action="store_true", help="also run the agent (uses the OpenAI API)")
     parser.add_argument("--final", action="store_true", help=f"run the agent with {config.EVAL_MODEL}")
     parser.add_argument("--rescore", action="store_true", help="re-score the saved agent answers (no API calls)")
+    parser.add_argument("--set", dest="question_set", default="compare", choices=COMPARISON_SETS)
     args = parser.parse_args()
 
-    questions = load_comparisons()
-    agent_out = RESULTS_DIR / f"comparison_agent_{'final' if args.final else 'dev'}.json"
+    questions = load_comparisons(COMPARISON_SETS[args.question_set])
+    # The original set keeps its file names; the held-out set adds "_heldout".
+    suffix = "" if args.question_set == "compare" else "_heldout"
+    agent_out = RESULTS_DIR / f"comparison_agent_{'final' if args.final else 'dev'}{suffix}.json"
     if args.rescore:
         result = rescore(json.loads(agent_out.read_text(encoding="utf-8")), questions)
         agent_out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
@@ -133,7 +138,8 @@ def main() -> None:
         print(f"Saved {agent_out.relative_to(config.ROOT)}")
         return
     rows = [evaluate_retrieval(mode, questions) for mode in args.modes]
-    print(f"\ncomparison set, {len(questions)} questions, {sum(len(q.parts) for q in questions)} reports needed")
+    reports_needed = sum(len(q.parts) for q in questions)
+    print(f"\n{args.question_set} set, {len(questions)} questions, {reports_needed} reports needed")
     print("| Retriever | All reports in top 5 (95% CI) | All reports in top 10 | Reports found in top 10 |")
     print("|---|---|---|---|")
     for r in rows:
@@ -142,7 +148,7 @@ def main() -> None:
             f"| {r['mode']} | {r['all_reports@5']:.2f} ({low:.2f}-{high:.2f}) | {r['all_reports@10']:.2f} "
             f"| {r['reports_found@10']:.2f} |"
         )
-    out = RESULTS_DIR / "comparison.json"
+    out = RESULTS_DIR / f"comparison{suffix}.json"
     out.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
     print(f"Saved {out.relative_to(config.ROOT)}")
 

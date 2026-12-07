@@ -1,0 +1,273 @@
+[
+  {
+    "id": "cmpx-01",
+    "question": "Which operated more company-owned stores at the end of its latest fiscal year, Lululemon or Under Armour?",
+    "expected_answer": "Lululemon, with 767 company-operated stores as of February 2, 2025, against Under Armour's 441 Brand and Factory House stores as of March 31, 2025.",
+    "figures": [
+      767,
+      441
+    ],
+    "evidence": [
+      {
+        "company": "Lululemon",
+        "source": "Lululemon_FY2024_10K.pdf",
+        "facts": [
+          [
+            "767 , 711 , and 655 company-operated stores"
+          ],
+          [
+            "Total company-operated stores 767 711"
+          ]
+        ],
+        "pages": [
+          9,
+          54
+        ]
+      },
+      {
+        "company": "Under Armour",
+        "source": "UnderArmour_FY2025_10K.pdf",
+        "facts": [
+          [
+            "441 Brand and Factory House retail stores"
+          ]
+        ],
+        "pages": [
+          30
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cmpx-02",
+    "question": "How many retail stores did Nike and Deckers each operate at the end of fiscal 2025?",
+    "expected_answer": "Nike leased approximately 1,029 retail stores worldwide, mostly factory stores; Deckers had 179 Company-owned retail stores (137 UGG and 42 HOKA).",
+    "figures": [
+      1029,
+      179
+    ],
+    "evidence": [
+      {
+        "company": "Nike",
+        "source": "Nike_FY2025_10K.pdf",
+        "facts": [
+          [
+            "approximately 1,029 retail stores"
+          ]
+        ],
+        "pages": [
+          28
+        ]
+      },
+      {
+        "company": "Deckers Brands",
+        "source": "Deckers_FY2025_AR.pdf",
+        "facts": [
+          [
+            "179 global Company-owned retail stores"
+          ]
+        ],
+        "pages": [
+          11
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cmpx-03",
+    "question": "How did advertising spending change in the latest fiscal year at Columbia Sportswear and at Deckers?",
+    "expected_answer": "Columbia Sportswear's advertising expense fell about 5.1%, from $209.4 million in 2023 to $198.7 million in 2024; Deckers' advertising, marketing and promotion expenses rose about 23.9%, from $348,852 thousand to $432,198 thousand in fiscal 2025.",
+    "figures": [
+      5.1,
+      23.9
+    ],
+    "evidence": [
+      {
+        "company": "Columbia Sportswear",
+        "source": "Columbia_FY2024_10K.pdf",
+        "facts": [
+          [
+            "Total advertising expense was $ 198.7 million, $ 209.4 million"
+          ]
+        ],
+        "pages": [
+          52
+        ]
+      },
+      {
+        "company": "Deckers Brands",
+        "source": "Deckers_FY2025_AR.pdf",
+        "facts": [
+          [
+            "Advertising, marketing, and promotion expenses",
+            "$432,198, $348,852"
+          ]
+        ],
+        "pages": [
+          79
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cmpx-04",
+    "question": "Which held more cash and cash equivalents at the end of its latest fiscal year, Under Armour or Columbia Sportswear?",
+    "expected_answer": "Columbia Sportswear, narrowly: $531.9 million at December 31, 2024, against Under Armour's $501 million at March 31, 2025.",
+    "figures": [
+      531.9,
+      501
+    ],
+    "evidence": [
+      {
+        "company": "Under Armour",
+        "source": "UnderArmour_FY2025_10K.pdf",
+        "facts": [
+          [
+            "cash and cash equivalents totaled $501 million"
+          ],
+          [
+            "$501.4 million of cash and cash equivalents"
+          ],
+          [
+            "Cash and cash equivalents $ 501,361"
+          ]
+        ],
+        "pages": [
+          24,
+          40,
+          51,
+          56
+        ]
+      },
+      {
+        "company": "Columbia Sportswear",
+        "source": "Columbia_FY2024_10K.pdf",
+        "facts": [
+          [
+            "cash and cash equivalents of $531.9 million"
+          ],
+          [
+            "Cash and cash equivalents $ 531,869"
+          ]
+        ],
+        "pages": [
+          33,
+          42
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cmpx-05",
+    "question": "Did Under Armour or Lululemon spend more on marketing and advertising in its latest fiscal year?",
+    "expected_answer": "Under Armour, slightly: its marketing and advertising costs were $549.9 million in fiscal 2025, against Lululemon's advertising expenses of $541.5 million in 2024.",
+    "figures": [
+      549.9,
+      541.5
+    ],
+    "evidence": [
+      {
+        "company": "Under Armour",
+        "source": "UnderArmour_FY2025_10K.pdf",
+        "facts": [
+          [
+            "marketing fixtures and displays, was $ 549.9 million"
+          ]
+        ],
+        "pages": [
+          62
+        ]
+      },
+      {
+        "company": "Lululemon",
+        "source": "Lululemon_FY2024_10K.pdf",
+        "facts": [
+          [
+            "Advertising expenses were $ 541.5 million"
+          ]
+        ],
+        "pages": [
+          58
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cmpx-06",
+    "question": "How much cash and short-term investments did Nike and Columbia Sportswear hold at the end of their latest fiscal years?",
+    "expected_answer": "Nike held $9.2 billion of cash and equivalents and short-term investments at May 31, 2025; Columbia Sportswear held $815.5 million ($531.9 million of cash and cash equivalents plus $283.6 million of short-term investments) at December 31, 2024.",
+    "figures": [
+      9.2,
+      815.5
+    ],
+    "evidence": [
+      {
+        "company": "Nike",
+        "source": "Nike_FY2025_10K.pdf",
+        "facts": [
+          [
+            "Cash and equivalents and Short-term investments totaling $9.2 billion"
+          ]
+        ],
+        "pages": [
+          50
+        ]
+      },
+      {
+        "company": "Columbia Sportswear",
+        "source": "Columbia_FY2024_10K.pdf",
+        "facts": [
+          [
+            "cash and cash equivalents of $531.9 million and short-term investments of $283.6 million"
+          ],
+          [
+            "Cash and cash equivalents $ 531,869 $ 350,319 Short-term investments 283,608"
+          ]
+        ],
+        "pages": [
+          33,
+          42
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cmpx-07",
+    "question": "Which had more company-owned stores at the end of its latest fiscal year, Lululemon or Deckers?",
+    "expected_answer": "Lululemon, with 767 company-operated stores as of February 2, 2025, against Deckers' 179 Company-owned retail stores as of March 31, 2025.",
+    "figures": [
+      767,
+      179
+    ],
+    "evidence": [
+      {
+        "company": "Lululemon",
+        "source": "Lululemon_FY2024_10K.pdf",
+        "facts": [
+          [
+            "767 , 711 , and 655 company-operated stores"
+          ],
+          [
+            "Total company-operated stores 767 711"
+          ]
+        ],
+        "pages": [
+          9,
+          54
+        ]
+      },
+      {
+        "company": "Deckers Brands",
+        "source": "Deckers_FY2025_AR.pdf",
+        "facts": [
+          [
+            "179 global Company-owned retail stores"
+          ]
+        ],
+        "pages": [
+          11
+        ]
+      }
+    ]
+  }
+]
