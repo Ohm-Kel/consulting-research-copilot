@@ -10,6 +10,7 @@ those companies are considered.
 """
 
 import re
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
@@ -154,6 +155,9 @@ def get_reranker() -> "CrossEncoder":
     return CrossEncoder(config.RERANKER_MODEL, max_length=512)
 
 
+_rerank_slots = threading.BoundedSemaphore(config.MAX_CONCURRENT_RERANKS)
+
+
 def passage_windows(text: str, size: int) -> list[str]:
     """Windows of `size` words that overlap by half and together cover `text`."""
     words = text.split()
@@ -199,7 +203,9 @@ class RerankedRetriever:
             pairs += [(query, f"{hit.chunk.header} {window}") for window in windows]
             owners += [i] * len(windows)
         best = [float("-inf")] * len(candidates)
-        for i, score in zip(owners, get_reranker().predict(pairs), strict=True):
+        with _rerank_slots:
+            scores = get_reranker().predict(pairs)
+        for i, score in zip(owners, scores, strict=True):
             best[i] = max(best[i], float(score))
         ranked = sorted(range(len(candidates)), key=lambda i: best[i], reverse=True)
         return [Hit(candidates[i].chunk, best[i]) for i in ranked[:k]]

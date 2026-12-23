@@ -1,7 +1,9 @@
 """API tests: the retriever and agent are replaced through FastAPI dependency overrides."""
 
 import os
+import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 import pytest
@@ -194,3 +196,24 @@ def test_daily_limit_resets_at_midnight_utc() -> None:
 def test_daily_limit_of_zero_means_no_limit() -> None:
     limit = api.DailyLimit(per_day=0)
     assert all(limit.seconds_until_allowed() == 0 for _ in range(1000))
+
+
+def test_health_answers_while_searches_fill_the_worker_pool(client: TestClient) -> None:
+    pool_size = 40  # FastAPI runs sync endpoints in AnyIO's default pool of 40 threads
+    started, release = threading.Semaphore(0), threading.Event()
+
+    class BlockingRetriever:
+        def search(self, query: str, k: int = 5) -> list[Hit]:
+            started.release()
+            release.wait(timeout=30)
+            return []
+
+    app.dependency_overrides[get_retriever] = BlockingRetriever
+    with ThreadPoolExecutor(pool_size + 1) as executor:
+        try:
+            searches = [executor.submit(client.post, "/search", json={"question": "margin"}) for _ in range(pool_size)]
+            assert all(started.acquire(timeout=10) for _ in range(pool_size))
+            assert executor.submit(client.get, "/health").result(timeout=5).status_code == 200
+        finally:
+            release.set()
+        assert all(search.result().status_code == 200 for search in searches)

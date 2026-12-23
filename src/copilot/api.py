@@ -232,8 +232,10 @@ def index() -> str:
 
 
 @app.get("/health")
-def health() -> dict[str, str | bool | int]:
-    """Report service status, retriever mode, model, whether the LLM is configured and the daily limit."""
+async def health() -> dict[str, str | bool | int]:
+    """Report service status, retriever mode, model, whether the LLM is configured and the daily limit.
+
+    Async, so it runs on the event loop and still answers when searches fill the worker threads."""
     return {
         "status": "ok",
         "version": __version__,
