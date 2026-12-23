@@ -146,7 +146,8 @@ def client_identity(request: Request, x_api_key: str | None = Header(default=Non
     With no API keys configured the API is open and callers are identified by IP."""
     if not config.API_KEYS:
         return f"ip:{request.client.host if request.client else 'unknown'}"
-    if x_api_key is None or not any(hmac.compare_digest(x_api_key, key) for key in config.API_KEYS):
+    # Compared as bytes: compare_digest raises TypeError on non-ASCII strings.
+    if x_api_key is None or not any(hmac.compare_digest(x_api_key.encode(), key.encode()) for key in config.API_KEYS):
         raise HTTPException(401, "Missing or invalid X-API-Key header.")
     return f"key:{x_api_key}"
 

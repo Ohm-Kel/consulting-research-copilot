@@ -117,6 +117,12 @@ def test_api_keys_protect_query_and_search(client: TestClient, monkeypatch: pyte
     assert client.get("/health").status_code == 200  # health stays open for load balancers
 
 
+def test_non_ascii_api_key_is_rejected_not_an_error(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "API_KEYS", ["secret"])
+    response = client.post("/search", json={"question": "margin"}, headers={"X-API-Key": "é".encode("latin-1")})
+    assert response.status_code == 401
+
+
 def test_rate_limit_returns_429_with_retry_after(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(api.search_limiter, "per_minute", 2)
     body = {"question": "margin", "k": 1}
