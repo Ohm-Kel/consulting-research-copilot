@@ -171,6 +171,18 @@ def test_daily_limit_blocks_query_but_not_search(client: TestClient, monkeypatch
     assert client.get("/health").json()["query_daily_limit"] == 2
 
 
+def test_requests_that_never_reach_the_agent_do_not_use_the_daily_limit(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(api.query_daily_limit, "per_day", 1)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    body = {"question": "Nike revenue?"}
+    assert [client.post("/query", json=body).status_code for _ in range(2)] == [503, 503]
+    app.dependency_overrides[get_agent] = lambda: StubAgent(AgentResult("An answer [1]."))
+    assert [client.post("/query", json={"question": ""}).status_code for _ in range(2)] == [422, 422]
+    assert [client.post("/query", json=body).status_code for _ in range(2)] == [200, 429]
+
+
 def test_daily_limit_resets_at_midnight_utc() -> None:
     limit = api.DailyLimit(per_day=1)
     evening = datetime(2026, 10, 13, 23, 0, tzinfo=UTC)

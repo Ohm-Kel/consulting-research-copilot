@@ -163,8 +163,11 @@ def rate_limit(limiter: RateLimiter) -> Callable[[str], None]:
     return check
 
 
-def within_daily_limit() -> None:
-    """Dependency that rejects /query with 429 once today's question limit is used up."""
+def use_daily_limit() -> None:
+    """Count one question, or reject it with 429 once today's limit is used up.
+
+    /query calls this itself, not as a dependency: dependencies also run for requests that
+    are then rejected (invalid body, no OpenAI key), and those must not use up the limit."""
     wait = query_daily_limit.seconds_until_allowed()
     if wait > 0:
         raise HTTPException(
@@ -241,13 +244,10 @@ def health() -> dict[str, str | bool | int]:
     }
 
 
-@app.post(
-    "/query",
-    response_model=QueryResponse,
-    dependencies=[Depends(rate_limit(query_limiter)), Depends(within_daily_limit)],
-)
+@app.post("/query", response_model=QueryResponse, dependencies=[Depends(rate_limit(query_limiter))])
 def query(request: QueryRequest, agent: ResearchAgent = Depends(get_agent)) -> QueryResponse:
     """Answer a question with the agent, including citations and fallback status."""
+    use_daily_limit()
     result = agent.run(request.question)
     return QueryResponse(
         answer=result.answer,
