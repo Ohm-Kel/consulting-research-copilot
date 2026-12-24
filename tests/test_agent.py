@@ -169,6 +169,24 @@ def test_answer_citing_a_strong_passage_is_returned() -> None:
     assert not result.fallback_triggered and len(result.sources) == 2
 
 
+@pytest.mark.parametrize("scores", [(0.5, 8.0), (8.0, 0.5)])
+def test_passage_found_twice_keeps_its_best_score(scores: tuple[float, float]) -> None:
+    # The same passage scores differently for a vague and a specific query; the order must not matter.
+    agent, _, retriever = make_agent(
+        [
+            tool_use("retrieve_documents", {"query": "first"}, "tu_1"),
+            tool_use("retrieve_documents", {"query": "second"}, "tu_2"),
+            text_response("Fell to 42.7% [S1]."),
+        ],
+        [],
+    )
+    results = [[Hit(NIKE, score)] for score in scores]
+    retriever.search = lambda query, k=5: results.pop(0)  # type: ignore[method-assign]
+    result = agent.run("Nike margin?")
+    assert not result.fallback_triggered, result.fallback_reason
+    assert result.sources == [NIKE.citation]
+
+
 def test_fallback_when_time_budget_is_spent() -> None:
     fake, retriever = FakeLLM([text_response("unused")]), FakeRetriever([Hit(NIKE, 8.0)])
     agent = ResearchAgent(retriever=retriever, client=fake, model="test", time_budget=-1)

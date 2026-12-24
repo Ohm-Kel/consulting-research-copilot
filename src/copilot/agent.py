@@ -238,6 +238,8 @@ class ResearchAgent:
                     if sid is None:
                         sid = f"S{len(sources) + 1}"
                         sources[sid] = hit
+                    elif hit.score > sources[sid].score:
+                        sources[sid] = hit  # found again by a better query: judge it by its best score
                     label = f"[{sid}] {hit.chunk.citation} | {hit.chunk.report} | relevance={hit.score:.2f}"
                     lines.append(f"{label}\n{hit.chunk.text}")
                 if not hits or (

@@ -55,6 +55,9 @@ RERANK_CANDIDATES = int(os.getenv("COPILOT_RERANK_CANDIDATES", "30"))  # fused c
 # 150 follows BERT-MaxP (Dai & Callan, 2019); on the dev set every window from 96 to 160 words
 # lifted Hit@5 from 0.68 to 0.84-0.88. Set to 0 to score whole chunks.
 RERANK_WINDOW_WORDS = int(os.getenv("COPILOT_RERANK_WINDOW_WORDS", "150"))
+# Searches the cross-encoder scores at once per process; the rest wait their turn. Each one already
+# uses several CPU cores, so running more together only makes every one of them slower.
+MAX_CONCURRENT_RERANKS = max(1, int(os.getenv("COPILOT_MAX_CONCURRENT_RERANKS", "4")))
 
 
 def _optional_float(name: str) -> float | None:

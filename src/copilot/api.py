@@ -146,7 +146,8 @@ def client_identity(request: Request, x_api_key: str | None = Header(default=Non
     With no API keys configured the API is open and callers are identified by IP."""
     if not config.API_KEYS:
         return f"ip:{request.client.host if request.client else 'unknown'}"
-    if x_api_key is None or not any(hmac.compare_digest(x_api_key, key) for key in config.API_KEYS):
+    # Compared as bytes: compare_digest raises TypeError on non-ASCII strings.
+    if x_api_key is None or not any(hmac.compare_digest(x_api_key.encode(), key.encode()) for key in config.API_KEYS):
         raise HTTPException(401, "Missing or invalid X-API-Key header.")
     return f"key:{x_api_key}"
 
@@ -162,8 +163,11 @@ def rate_limit(limiter: RateLimiter) -> Callable[[str], None]:
     return check
 
 
-def within_daily_limit() -> None:
-    """Dependency that rejects /query with 429 once today's question limit is used up."""
+def use_daily_limit() -> None:
+    """Count one question, or reject it with 429 once today's limit is used up.
+
+    /query calls this itself, not as a dependency: dependencies also run for requests that
+    are then rejected (invalid body, no OpenAI key), and those must not use up the limit."""
     wait = query_daily_limit.seconds_until_allowed()
     if wait > 0:
         raise HTTPException(
@@ -228,8 +232,10 @@ def index() -> str:
 
 
 @app.get("/health")
-def health() -> dict[str, str | bool | int]:
-    """Report service status, retriever mode, model, whether the LLM is configured and the daily limit."""
+async def health() -> dict[str, str | bool | int]:
+    """Report service status, retriever mode, model, whether the LLM is configured and the daily limit.
+
+    Async, so it runs on the event loop and still answers when searches fill the worker threads."""
     return {
         "status": "ok",
         "version": __version__,
@@ -240,13 +246,10 @@ def health() -> dict[str, str | bool | int]:
     }
 
 
-@app.post(
-    "/query",
-    response_model=QueryResponse,
-    dependencies=[Depends(rate_limit(query_limiter)), Depends(within_daily_limit)],
-)
+@app.post("/query", response_model=QueryResponse, dependencies=[Depends(rate_limit(query_limiter))])
 def query(request: QueryRequest, agent: ResearchAgent = Depends(get_agent)) -> QueryResponse:
     """Answer a question with the agent, including citations and fallback status."""
+    use_daily_limit()
     result = agent.run(request.question)
     return QueryResponse(
         answer=result.answer,

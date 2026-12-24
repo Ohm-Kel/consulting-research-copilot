@@ -1,3 +1,6 @@
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -74,6 +77,30 @@ class StubCrossEncoder:
     def predict(self, pairs: list[tuple[str, str]]) -> list[float]:
         self.pairs += pairs
         return [5.0 if "needle" in passage else 0.0 for _, passage in pairs]
+
+
+def test_concurrent_reranks_are_capped(monkeypatch: pytest.MonkeyPatch) -> None:
+    from copilot import retrieval
+
+    lock, running, peak = threading.Lock(), 0, 0
+
+    def predict(pairs: list[tuple[str, str]]) -> list[float]:
+        nonlocal running, peak
+        with lock:
+            running += 1
+            peak = max(peak, running)
+        time.sleep(0.05)
+        with lock:
+            running -= 1
+        return [1.0] * len(pairs)
+
+    chunk = Chunk("a-p1-0", "a.pdf", "A", 1, "text")
+    first_stage = SimpleNamespace(search=lambda query, k, companies=None: [Hit(chunk, 1.0)])
+    monkeypatch.setattr(retrieval, "get_reranker", lambda: SimpleNamespace(predict=predict))
+    monkeypatch.setattr(retrieval, "_rerank_slots", threading.BoundedSemaphore(2), raising=False)
+    with ThreadPoolExecutor(6) as executor:
+        results = list(executor.map(RerankedRetriever(first_stage).search, ["q"] * 6))
+    assert peak == 2 and all(len(hits) == 1 for hits in results)
 
 
 def test_reranker_scores_each_chunk_by_its_best_window(monkeypatch: pytest.MonkeyPatch) -> None:

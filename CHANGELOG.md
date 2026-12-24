@@ -7,6 +7,17 @@ such as `v1.4` and are kept as published.
 
 ## [Unreleased]
 
+### Fixed
+
+- The agent no longer declines an answer because the passage it cites was first found by a weak
+  query: a passage found more than once is judged by its best relevance score.
+- Requests that never reach the agent (an invalid body, or no OpenAI key on the server) no longer
+  count towards `COPILOT_QUERY_DAILY_LIMIT`.
+- `/health` answers while slow searches occupy every worker thread, so a busy container is not
+  marked unhealthy. At most `COPILOT_MAX_CONCURRENT_RERANKS` searches (default 4) are reranked at
+  once; the others wait.
+- An `X-API-Key` header with non-ASCII characters gets a 401 instead of a 500.
+
 ## [1.7.0] - 2026-10-27
 
 ### Added
