@@ -1,7 +1,9 @@
 """API tests: the retriever and agent are replaced through FastAPI dependency overrides."""
 
 import os
+import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 import pytest
@@ -117,6 +119,12 @@ def test_api_keys_protect_query_and_search(client: TestClient, monkeypatch: pyte
     assert client.get("/health").status_code == 200  # health stays open for load balancers
 
 
+def test_non_ascii_api_key_is_rejected_not_an_error(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "API_KEYS", ["secret"])
+    response = client.post("/search", json={"question": "margin"}, headers={"X-API-Key": "é".encode("latin-1")})
+    assert response.status_code == 401
+
+
 def test_rate_limit_returns_429_with_retry_after(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(api.search_limiter, "per_minute", 2)
     body = {"question": "margin", "k": 1}
@@ -165,6 +173,18 @@ def test_daily_limit_blocks_query_but_not_search(client: TestClient, monkeypatch
     assert client.get("/health").json()["query_daily_limit"] == 2
 
 
+def test_requests_that_never_reach_the_agent_do_not_use_the_daily_limit(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(api.query_daily_limit, "per_day", 1)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    body = {"question": "Nike revenue?"}
+    assert [client.post("/query", json=body).status_code for _ in range(2)] == [503, 503]
+    app.dependency_overrides[get_agent] = lambda: StubAgent(AgentResult("An answer [1]."))
+    assert [client.post("/query", json={"question": ""}).status_code for _ in range(2)] == [422, 422]
+    assert [client.post("/query", json=body).status_code for _ in range(2)] == [200, 429]
+
+
 def test_daily_limit_resets_at_midnight_utc() -> None:
     limit = api.DailyLimit(per_day=1)
     evening = datetime(2026, 10, 13, 23, 0, tzinfo=UTC)
@@ -176,3 +196,24 @@ def test_daily_limit_resets_at_midnight_utc() -> None:
 def test_daily_limit_of_zero_means_no_limit() -> None:
     limit = api.DailyLimit(per_day=0)
     assert all(limit.seconds_until_allowed() == 0 for _ in range(1000))
+
+
+def test_health_answers_while_searches_fill_the_worker_pool(client: TestClient) -> None:
+    pool_size = 40  # FastAPI runs sync endpoints in AnyIO's default pool of 40 threads
+    started, release = threading.Semaphore(0), threading.Event()
+
+    class BlockingRetriever:
+        def search(self, query: str, k: int = 5) -> list[Hit]:
+            started.release()
+            release.wait(timeout=30)
+            return []
+
+    app.dependency_overrides[get_retriever] = BlockingRetriever
+    with ThreadPoolExecutor(pool_size + 1) as executor:
+        try:
+            searches = [executor.submit(client.post, "/search", json={"question": "margin"}) for _ in range(pool_size)]
+            assert all(started.acquire(timeout=10) for _ in range(pool_size))
+            assert executor.submit(client.get, "/health").result(timeout=5).status_code == 200
+        finally:
+            release.set()
+        assert all(search.result().status_code == 200 for search in searches)
