@@ -1,0 +1,106 @@
+[
+  {
+    "mode": "vector",
+    "all_reports@5": 0.143,
+    "all_reports@5_ci95": [
+      0.0,
+      0.43
+    ],
+    "all_reports@10": 0.286,
+    "all_reports@10_ci95": [
+      0.0,
+      0.57
+    ],
+    "reports_found@10": 0.571,
+    "missing@10": [
+      "cmpx-01/Under Armour",
+      "cmpx-02/Nike",
+      "cmpx-04/Under Armour",
+      "cmpx-05/Under Armour",
+      "cmpx-05/Lululemon",
+      "cmpx-06/Nike"
+    ],
+    "sec_per_query": 0.462
+  },
+  {
+    "mode": "hybrid",
+    "all_reports@5": 0.286,
+    "all_reports@5_ci95": [
+      0.0,
+      0.57
+    ],
+    "all_reports@10": 0.429,
+    "all_reports@10_ci95": [
+      0.14,
+      0.86
+    ],
+    "reports_found@10": 0.714,
+    "missing@10": [
+      "cmpx-01/Under Armour",
+      "cmpx-02/Nike",
+      "cmpx-04/Under Armour",
+      "cmpx-05/Lululemon"
+    ],
+    "sec_per_query": 0.01
+  },
+  {
+    "mode": "hybrid_rerank",
+    "all_reports@5": 0.0,
+    "all_reports@5_ci95": [
+      0.0,
+      0.0
+    ],
+    "all_reports@10": 0.429,
+    "all_reports@10_ci95": [
+      0.14,
+      0.86
+    ],
+    "reports_found@10": 0.714,
+    "missing@10": [
+      "cmpx-01/Under Armour",
+      "cmpx-03/Deckers Brands",
+      "cmpx-04/Under Armour",
+      "cmpx-05/Lululemon"
+    ],
+    "sec_per_query": 0.883
+  },
+  {
+    "mode": "hybrid_rerank_company",
+    "all_reports@5": 0.0,
+    "all_reports@5_ci95": [
+      0.0,
+      0.0
+    ],
+    "all_reports@10": 0.429,
+    "all_reports@10_ci95": [
+      0.14,
+      0.86
+    ],
+    "reports_found@10": 0.714,
+    "missing@10": [
+      "cmpx-01/Under Armour",
+      "cmpx-03/Deckers Brands",
+      "cmpx-04/Under Armour",
+      "cmpx-05/Lululemon"
+    ],
+    "sec_per_query": 0.289
+  },
+  {
+    "mode": "hybrid_rerank_split",
+    "all_reports@5": 0.571,
+    "all_reports@5_ci95": [
+      0.14,
+      0.86
+    ],
+    "all_reports@10": 0.857,
+    "all_reports@10_ci95": [
+      0.57,
+      1.0
+    ],
+    "reports_found@10": 0.929,
+    "missing@10": [
+      "cmpx-05/Lululemon"
+    ],
+    "sec_per_query": 0.626
+  }
+]

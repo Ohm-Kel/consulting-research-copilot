@@ -1,7 +1,7 @@
 """Derive each question's supporting pages from its fact sets and check that
 every question is answerable from at least one chunk of the index.
 
-    python evals/label_pages.py          # rewrite `pages` in every question set and the comparison set
+    python evals/label_pages.py          # rewrite `pages` in every question set and both comparison sets
     python evals/label_pages.py --check  # exit 1 if `pages` is stale or a question has no evidence chunk
 """
 
@@ -13,6 +13,7 @@ from pathlib import Path
 from copilot import config
 from copilot.evaluation import (
     COMPARE_PATH,
+    COMPARISON_SETS,
     QUESTION_SETS,
     EvalQuestion,
     load_comparisons,
@@ -66,18 +67,19 @@ def main() -> None:
             item["pages"] = pages[item["id"]]
         updated[path] = raw
 
-    print(f"comparison set ({COMPARE_PATH.name})")
-    part_pages, part_counts = derive_comparisons()
-    problems += [f"{pid}: no chunk contains a full fact set" for pid, n in part_counts.items() if n == 0]
-    raw_compare = json.loads(COMPARE_PATH.read_text(encoding="utf-8"))
-    for item in raw_compare:
-        for part in item["evidence"]:
-            pid = f"{item['id']}/{part['company']}"
-            print(f"  {pid:28} pages {part_pages[pid]}  evidence chunks {part_counts[pid]}")
-            if args.check and part["pages"] != part_pages[pid]:
-                problems.append(f"{pid}: stored pages {part['pages']} != derived {part_pages[pid]}")
-            part["pages"] = part_pages[pid]
-    updated[COMPARE_PATH] = raw_compare
+    for name, path in COMPARISON_SETS.items():
+        print(f"{name} set ({path.name})")
+        part_pages, part_counts = derive_comparisons(path)
+        problems += [f"{pid}: no chunk contains a full fact set" for pid, n in part_counts.items() if n == 0]
+        raw_compare = json.loads(path.read_text(encoding="utf-8"))
+        for item in raw_compare:
+            for part in item["evidence"]:
+                pid = f"{item['id']}/{part['company']}"
+                print(f"  {pid:28} pages {part_pages[pid]}  evidence chunks {part_counts[pid]}")
+                if args.check and part["pages"] != part_pages[pid]:
+                    problems.append(f"{pid}: stored pages {part['pages']} != derived {part_pages[pid]}")
+                part["pages"] = part_pages[pid]
+        updated[path] = raw_compare
 
     if problems:
         sys.exit("\n".join(problems))

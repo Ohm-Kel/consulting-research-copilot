@@ -37,6 +37,7 @@ RETRIEVER_MODES = (
     "hybrid_rerank_whole",
     "hybrid_rerank",
     "hybrid_rerank_company",
+    "hybrid_rerank_split",
     "hybrid_rerank_expanded",
 )
 # Query expansion (mode hybrid_rerank_expanded, BM25 side only): words a question may use for

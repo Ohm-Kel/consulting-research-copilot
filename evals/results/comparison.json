@@ -20,7 +20,7 @@
       "cmp-06/Deckers Brands",
       "cmp-07/Under Armour"
     ],
-    "sec_per_query": 0.706
+    "sec_per_query": 0.562
   },
   {
     "mode": "hybrid",
@@ -44,7 +44,7 @@
       "cmp-06/Deckers Brands",
       "cmp-07/Under Armour"
     ],
-    "sec_per_query": 0.057
+    "sec_per_query": 0.01
   },
   {
     "mode": "hybrid_rerank",
@@ -64,6 +64,46 @@
       "cmp-04/Under Armour",
       "cmp-04/Deckers Brands"
     ],
-    "sec_per_query": 9.74
+    "sec_per_query": 0.922
+  },
+  {
+    "mode": "hybrid_rerank_company",
+    "all_reports@5": 0.286,
+    "all_reports@5_ci95": [
+      0.0,
+      0.57
+    ],
+    "all_reports@10": 0.714,
+    "all_reports@10_ci95": [
+      0.43,
+      1.0
+    ],
+    "reports_found@10": 0.786,
+    "missing@10": [
+      "cmp-01/Lululemon",
+      "cmp-04/Under Armour",
+      "cmp-04/Deckers Brands"
+    ],
+    "sec_per_query": 0.298
+  },
+  {
+    "mode": "hybrid_rerank_split",
+    "all_reports@5": 0.286,
+    "all_reports@5_ci95": [
+      0.0,
+      0.57
+    ],
+    "all_reports@10": 0.714,
+    "all_reports@10_ci95": [
+      0.43,
+      1.0
+    ],
+    "reports_found@10": 0.786,
+    "missing@10": [
+      "cmp-01/Lululemon",
+      "cmp-04/Under Armour",
+      "cmp-04/Deckers Brands"
+    ],
+    "sec_per_query": 0.598
   }
 ]

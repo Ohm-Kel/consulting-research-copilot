@@ -17,9 +17,13 @@ answers that need two facts, and wording that differs from the report's. Like
 "heldout", it is never tuned on. With sets this small, results carry bootstrap
 confidence intervals.
 
-A separate comparison set (evals/compare_questions.json) asks questions that need
-evidence from two reports, such as which of two companies had the higher margin.
-Each report is one *part* of the question, scored like a single-report question.
+Two comparison sets ask questions that need evidence from two reports, such as which
+of two companies had the higher margin. Each report is one *part* of the question,
+scored like a single-report question. "compare" (evals/compare_questions.json, 7
+questions) was looked at while designing company-scoped search, so it is reported but
+no longer clean; "compare_heldout" (evals/compare_heldout_questions.json, 7 questions
+on topics no other set asks about) was written and committed before that change was
+measured, and is never tuned on.
 """
 
 import json
@@ -37,6 +41,9 @@ HELDOUT_PATH = config.ROOT / "evals" / "heldout_questions.json"
 HARD_PATH = config.ROOT / "evals" / "hard_questions.json"
 QUESTION_SETS = {"dev": QUESTIONS_PATH, "heldout": HELDOUT_PATH, "hard": HARD_PATH}
 COMPARE_PATH = config.ROOT / "evals" / "compare_questions.json"
+# Written for v1.8 and committed before the change it tests was measured; never tuned on.
+COMPARE_HELDOUT_PATH = config.ROOT / "evals" / "compare_heldout_questions.json"
+COMPARISON_SETS = {"compare": COMPARE_PATH, "compare_heldout": COMPARE_HELDOUT_PATH}
 
 
 @dataclass(frozen=True)

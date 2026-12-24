@@ -13,6 +13,7 @@ from copilot.retrieval import (
     CompanyScopedRetriever,
     Hit,
     HybridRetriever,
+    PerCompanyRetriever,
     RerankedRetriever,
     VectorRetriever,
     build_retriever,
@@ -131,6 +132,7 @@ def test_reranker_scores_each_chunk_by_its_best_window(monkeypatch: pytest.Monke
         ("hybrid_rerank_whole", RerankedRetriever),
         ("hybrid_rerank", RerankedRetriever),
         ("hybrid_rerank_company", CompanyScopedRetriever),
+        ("hybrid_rerank_split", PerCompanyRetriever),
         ("hybrid_rerank_expanded", RerankedRetriever),
     ],
 )

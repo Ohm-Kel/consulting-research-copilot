@@ -6,14 +6,21 @@ import sys
 import pytest
 
 from copilot import config
-from copilot.evaluation import COMPARE_PATH, ComparisonQuestion, covers_all_parts, load_comparisons, states_figures
+from copilot.evaluation import (
+    COMPARISON_SETS,
+    ComparisonQuestion,
+    covers_all_parts,
+    load_comparisons,
+    states_figures,
+)
 from copilot.ingest import Chunk
 from copilot.retrieval import Hit
 
 
-def test_comparison_set_is_well_formed() -> None:
-    questions = load_comparisons()
-    assert len(questions) == 7
+@pytest.mark.parametrize(("name", "size"), [("compare", 7), ("compare_heldout", 7)])
+def test_comparison_set_is_well_formed(name: str, size: int) -> None:
+    questions = load_comparisons(COMPARISON_SETS[name])
+    assert len(questions) == size
     assert len({q.id for q in questions}) == len(questions)
     for q in questions:
         assert len(q.parts) >= 2 and len({p.source for p in q.parts}) == len(q.parts)
@@ -21,17 +28,24 @@ def test_comparison_set_is_well_formed() -> None:
         assert len(q.figures) >= 2 and q.expected_answer
 
 
-def test_comparison_facts_match_the_reports(data_available: bool) -> None:
+def test_comparison_sets_do_not_share_question_ids() -> None:
+    ids = [q.id for path in COMPARISON_SETS.values() for q in load_comparisons(path)]
+    assert len(ids) == len(set(ids))
+
+
+@pytest.mark.parametrize("name", list(COMPARISON_SETS))
+def test_comparison_facts_match_the_reports(name: str, data_available: bool) -> None:
     if not data_available:
         pytest.skip("reports not downloaded")
     sys.path.insert(0, str(config.ROOT / "evals"))
     from label_pages import derive_comparisons
 
-    pages, chunk_counts = derive_comparisons()
+    path = COMPARISON_SETS[name]
+    pages, chunk_counts = derive_comparisons(path)
     assert all(n > 0 for n in chunk_counts.values()), chunk_counts
     stored = {
         f"{item['id']}/{part['company']}": part["pages"]
-        for item in json.loads(COMPARE_PATH.read_text(encoding="utf-8"))
+        for item in json.loads(path.read_text(encoding="utf-8"))
         for part in item["evidence"]
     }
     assert stored == pages
