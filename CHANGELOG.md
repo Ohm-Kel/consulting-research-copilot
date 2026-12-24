@@ -7,6 +7,17 @@ such as `v1.4` and are kept as published.
 
 ## [Unreleased]
 
+### Added
+
+- The `hybrid_rerank_split` retriever mode, for questions that name two or more covered companies:
+  it searches each company's report separately and interleaves the results. On the new held-out
+  comparison set, both reports reach the top 5 for 4 of 7 questions, against 0 of 7 with the
+  default pipeline; on the original set the count falls from 3 to 2 of 7. It is not the default,
+  takes about twice as long on a two-company question, and has not been measured with the agent.
+- A held-out comparison set (`evals/compare_heldout_questions.json`): 7 more questions that need
+  evidence from two reports, written before the new mode was measured. CI reports both comparison
+  sets without gating on them.
+
 ### Fixed
 
 - The agent no longer declines an answer because the passage it cites was first found by a weak

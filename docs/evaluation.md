@@ -46,7 +46,12 @@ question sets are small.
   set (95%).
 - **Comparison set** ([`evals/compare_questions.json`](../evals/compare_questions.json)): 7
   questions that each need evidence from two reports; see
-  [Cross-company comparisons](#cross-company-comparisons).
+  [Cross-company comparisons](#cross-company-comparisons). It was looked at while designing
+  per-company search, so it is no longer a clean test of that change.
+- **Held-out comparison set**
+  ([`evals/compare_heldout_questions.json`](../evals/compare_heldout_questions.json)): 7 more
+  two-report questions, on store counts, advertising spend and year-end cash. Written and
+  committed before per-company search was measured, and never tuned on.
 - **Evidence-level scoring.** Each question lists one or more *fact sets*: short strings copied
   from the report that together answer it, such as `46.3 billion` and `51.4 billion`. A
   retrieved chunk counts only if its own text contains a complete fact set, so the metric
@@ -209,6 +214,30 @@ holding each part's numbers were found, read, and kept only when they state the 
 were coincidences). `evals/run_comparison_eval.py --rescore` scored the saved answers again
 without calling the API.
 
+### Per-company search
+
+When one search covers the whole question, the company with the stronger-matching passages can
+fill the top 5 and crowd out the other. The optional `hybrid_rerank_split` mode runs the default
+pipeline once for each company the question names and interleaves the results. This table counts
+the questions with evidence from both reports:
+
+| Set | Results searched | Default pipeline | Per-company search | Paired gain (95% CI) |
+|---|---|---|---|---|
+| Held-out comparisons (7) | Top 5 | 0 / 7 | **4 / 7** | +0.57 (+0.14 to +0.86) |
+| Held-out comparisons (7) | Top 10 | 3 / 7 | **6 / 7** | +0.43 (+0.14 to +0.86) |
+| Original comparisons (7) | Top 5 | **3 / 7** | 2 / 7 | −0.14 (−0.43 to 0.00) |
+| Original comparisons (7) | Top 10 | 5 / 7 | 5 / 7 | 0.00 |
+
+- **It helps on the held-out set, but not on the original one.** There it gains no question and
+  loses one (`cmp-06`) from the top 5. With 7 questions in each set, one question moves a score by
+  0.14, so the size of the gain is uncertain.
+- **Single-report results do not change.** None of the 65 single-report questions names two
+  companies, so each still gets one ordinary search.
+- **It costs time.** A two-company question needs two reranked searches and takes about twice as
+  long.
+- **It is not the default.** The agent already searches once per company, so the gain may not
+  reach its answers, and the agent has not been run with this mode or on the held-out set.
+
 ## What the evaluation taught me
 
 - **My first metric was wrong, and I replaced it.** The original page-level metric counted a hit
@@ -240,6 +269,8 @@ uv run python evals/run_retrieval_eval.py                 # retrieval, developme
 uv run python evals/run_retrieval_eval.py --set heldout   # retrieval, held-out set (free)
 uv run python evals/run_retrieval_eval.py --set hard      # retrieval, harder held-out set (free)
 uv run python evals/run_comparison_eval.py                # comparison set, retrieval (free)
+uv run python evals/run_comparison_eval.py --modes hybrid_rerank hybrid_rerank_split   # per-company search (free)
+uv run python evals/run_comparison_eval.py --set compare_heldout --modes hybrid_rerank hybrid_rerank_split   # the same, held-out set (free)
 uv run python evals/run_comparison_eval.py --agent        # comparison set, agent (about $0.02)
 uv run python evals/rank_by_density.py                    # reranked vs hybrid ranks by number density (free)
 uv run python evals/run_guardrail_eval.py                 # relevance-floor check (free)
